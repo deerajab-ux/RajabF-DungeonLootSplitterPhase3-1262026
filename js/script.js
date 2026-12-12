@@ -1,4 +1,7 @@
-const loot = [];
+//both loot and partysize hold the codes saved inputs from a user
+let loot = [];
+
+let partySize = 1;
 
 const partyMembers = document.getElementById("partymembers");
 
@@ -30,10 +33,13 @@ const lootRows = document.getElementById("lootRows");
 
 const totalLoot = document.getElementById("totalLoot");
 
+const resetButton = document.getElementById("resetButton");
+
+// storage_key holds a saved state so neither value get misaligned 
+const STORAGE_KEY = "lootSplitterState";
 
 
-
-
+//renders the screen 
 function updateUI()
 {
     const members = Number(partyMembers.value);
@@ -134,6 +140,7 @@ function updateUI()
 function removeLoot(index)
 {
     loot.splice(index,1);
+    saveState();
     updateUI();
 }
 
@@ -162,6 +169,7 @@ function addLoot()
     else 
     { 
     loot.push({name: itemName, value: itemValue, quantity: itemQuantity});
+    saveState();
     validationMessage.innerHTML = "";
     lootName.value = "";
     lootNumber.value = "";
@@ -170,19 +178,84 @@ function addLoot()
     }
 }
 
+// called after every change to a state 
 function saveState()
 {
-    
+    const state = { loot: loot, partySize: partySize};
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
+// runs as soon as the site is loaded to retreieve any previous saved data 
 function restoreState()
 {
+    const localSave = localStorage.getItem(STORAGE_KEY);
 
-} 
+    if (localSave !== null)
+    {
+        //attempts to retreive saved data and catches any errors or corrupted data which goes back to default page
+        try 
+        {
+            const parsed = JSON.parse(localSave)
+
+            if (parsed !== null && typeof parsed === "object" && Array.isArray(parsed.loot))
+            {
+                for(let i = 0; i < parsed.loot.length; i++)
+                {
+                    const item = parsed.loot[i];
+                    // Each item in the save is checked so a bad one doesnt ruin the rest
+                    if(item !== null
+                        && typeof item === "object"
+                        && typeof item.name === "string"
+                        && item.name !== ""
+                        && Number.isFinite(item.value)
+                        && item.value >= 0
+                        && Number.isInteger(item.quantity)
+                        && item.quantity >= 1)
+                        {
+                            loot.push({ name: item.name, value: item.value, quantity: item.quantity });
+                        }
+
+                }
+                if ((Number.isInteger(parsed.partySize) && parsed.partySize >= 1))
+                {
+                    partySize = parsed.partySize;
+                }
+            }
+        }
+        catch (error)
+        {
+            console.error("Error: saved data could not be read referring to default status", error.message);
+        }
+    }
+    partyMembers.value = partySize;
+}
+
+//clears every memory and data then asks for update() to redraw the page
+function resetAll()
+{
+    loot = [];
+    partySize = 1;
+    partyMembers.value = 1;
+    localStorage.removeItem(STORAGE_KEY)
+    updateUI();
+}
 
 
 splitButton.addEventListener("click", updateUI);
 addLootButton.addEventListener("click", addLoot);
-partyMembers.addEventListener("input", updateUI);
+partyMembers.addEventListener("input", function ()
+{
+    const members = Number(partyMembers.value);
 
+    if (Number.isInteger(members) && members >= 1)
+    {
+        partySize = members;
+        saveState();
+    }
+
+    updateUI();
+});
+resetButton.addEventListener("click", resetAll);
+
+restoreState();
 updateUI();
